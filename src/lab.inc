@@ -1,0 +1,57 @@
+// Test build only: runs commands from ../run/cmd.txt, writes answers to the log.
+#include "../tests/roadworks.h"
+#include <string>
+#include <map>
+static std::vector<std::string> labQueue;
+static bool labVerify; static P labOffice; static std::map<P, double> driven; static int jumps;
+static const char *vname(P v) { static char b[4][120]; static int n; char *s = b[n++ & 3]; P t = typeOf(v); int sk = -1; if (t && at<P>(t, vt::skills) < at<P>(t, vt::skills + 8)) sk = *(int *)at<P>(t, vt::skills); V3 p = whereIs(v); snprintf(s, 120, "v%d(%.20s kind%d tr%x skill%x %.0fkm/h) @%.0f,%.0f", at<int>(v, 4), t ? (char *)t : "?", t ? at<int>(t, vt::kind) : -1, t ? at<int>(t, vt::transport) : 0, sk, t ? at<float>(t, vt::topSpeed) : 0, p.x, p.z); return s; }
+static const char *sname(P b) { static char q[4][120]; static int n; char *s = q[n++ & 3]; if (!b) return "none"; V3 p = placeOf(b); P l = at<P>(b, bld::line); snprintf(s, 120, "%s @%.0f,%.0f", l ? (at<int>(l, 300) == 1 ? "RAIL" : "LINE") : at<P>(b, bld::type) ? (char *)at<P>(b, bld::type) : "?", p.x, p.z); return s; }
+static bool watched(P v) { P t = typeOf(v), h = at<P>(v, veh::home); return t && h && (!labOffice || h == labOffice) && (at<int>(t, vt::transport) == MACHINE || kindOf(h) == RAIL_OFFICE); }
+static P officeAt(float x, float z) { P best = nullptr; float bd = 1e9f; Vec &v = buildings(); for (int i = 0; i < v.size(); i++) { int k = kindOf(v[i]); if (k != CONSTRUCTION_OFFICE && k != RAIL_OFFICE) continue; float t = flat(placeOf(v[i]), {x, 0, z}); if (t < bd) bd = t, best = v[i]; } return best; }
+static void labVehicles(P o) { Vec &v = at<Vec>(o, bld::vehicles); for (int i = 0; i < v.size(); i++) say("  %s in %s state %d stops %d/%d speed %.0f on %p", vname(v[i]), sname(at<P>(v[i], veh::inside)), at<int>(v[i], veh::state), at<int>(v[i], veh::stop), at<Vec>(v[i], veh::stops).size(), at<float>(v[i], veh::speed), at<P>(v[i], veh::on)); }
+static void lab() {
+    static int tick, hold; static std::map<P, std::string> last;
+    static std::vector<P> offices; static int scan; if (scan++ % 100 == 0) { offices.clear(); Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (kindOf(v[i]) == CONSTRUCTION_OFFICE || kindOf(v[i]) == RAIL_OFFICE) offices.push_back(v[i]); }
+    for (P o : offices) { if (!buildings().has(o)) continue; Vec &v = at<Vec>(o, bld::vehicles); for (int i = 0; i < v.size(); i++) if (watched(v[i]) && !at<P>(v[i], veh::train)) {
+        char b[200]; Vec &s = at<Vec>(v[i], veh::stops); int k = at<int>(v[i], veh::stop); P to = k >= 0 && k < s.size() ? s[k] : nullptr;
+        snprintf(b, sizeof b, "in %s, goes to %s, state %d%s", at<P>(v[i], veh::inside) == o ? "OFFICE" : sname(at<P>(v[i], veh::inside)), to == o ? "OFFICE" : sname(to), at<int>(v[i], veh::state), at<P>(v[i], veh::on) ? ", on flatbed" : "");
+        if (last[v[i]] != b) { last[v[i]] = b; say("%s %s", vname(v[i]), b); }
+        static std::map<P, V3> pos; V3 p = whereIs(v[i]); if (pos.count(v[i])) { float d = flat(p, pos[v[i]]); if (d < 60) driven[v[i]] += d; else jumps++; } pos[v[i]] = p;
+    } }
+    if (labOffice) { static std::string was; std::string now; Vec &q = at<Vec>(labOffice, bld::sites); for (int i = 0; i < q.size(); i++) now += std::string(sname(q[i])) + "; "; if (now != was) { was = now; say("OFFICE LIST: %s", now.c_str()); } }
+    if (++tick % 3) return;
+    if (FILE *f = fopen("../run/cmd.txt", "r")) { char l[300]; while (fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; if (l[0]) labQueue.push_back(l); } fclose(f); remove("../run/cmd.txt"); }
+    if (hold > 0) { hold--; return; }
+    if (labQueue.empty()) return;
+    std::string c = labQueue.front(); labQueue.erase(labQueue.begin());
+    char w[60] = ""; float a = 0, b = 0, d = 0, e = 0, r = 0; int k = 0, k2 = 0, id = 0; sscanf(c.c_str(), "%59s", w); say("lab: %s", c.c_str());
+    #define IS(x) (!strcmp(w, x))
+    if (IS("line") && sscanf(c.c_str(), "%*s %x %f %f %f %f %d %d", &id, &a, &b, &d, &e, &k, &k2) >= 5) { V3 p{a, 0, b}, q{d, 0, e}; ((char (*)(P, V3 *, V3 *, char, P, int, int, char, char))0x14050acb0_g)(game, &p, &q, 1, at<P>(game, id), k, k2, 0, 0); }
+    else if (IS("offices")) { Vec &v = buildings(); for (int i = 0; i < v.size(); i++) { int q = kindOf(v[i]); if (q == CONSTRUCTION_OFFICE || q == RAIL_OFFICE) { say("office %s kind %x/%x progress %.2f range %d sites %d", sname(v[i]), q, subKindOf(v[i]), at<float>(v[i], bld::progress), at<int>(v[i], 0xfc8), at<Vec>(v[i], bld::sites).size()); labVehicles(v[i]); } } }
+    else if (IS("sites")) { Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (at<float>(v[i], bld::progress) < 1) { P l = at<P>(v[i], bld::line); say("site %s line kind %d/%d len %.0f active %d progress %.3f phase %d offices %d vehicles %d", sname(v[i]), l ? at<int>(l, 300) : -1, l ? at<int>(l, 0x120) : -1, l ? at<float>(l, 0x11c) : 0, at<char>(v[i], bld::active), at<float>(v[i], bld::progress), currentPhase(game, v[i]), at<Vec>(v[i], bld::offices).size(), at<Vec>(v[i], bld::vehicles).size()); } }
+    else if (IS("watch") && sscanf(c.c_str(), "%*s %f %f", &a, &b) == 2) { labOffice = officeAt(a, b); last.clear(); say("watching %s", sname(labOffice)); }
+    else if (IS("speed")) { sscanf(c.c_str(), "%*s %d", &id); at<int>(game, 0x5cc) = id > 2 ? 2 : id; at<int>(game, 0x5d4) = id > 2; }
+    else if (IS("real")) { sscanf(c.c_str(), "%*s %d", &id); at<char>(game, 0x1450a) = (char)id; }
+    else if (IS("active")) { sscanf(c.c_str(), "%*s %d", &id); at<char>(game, 0xc838) = (char)id; }
+    else if (IS("report")) { double sum = 0; for (auto &d : driven) sum += d.second; int open = 0; double work = 0, done = 0; Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (at<float>(v[i], bld::progress) < 1 && at<char>(v[i], bld::active)) open++, work += at<int>(v[i], 0x628) * (1 - at<float>(v[i], bld::progress)); say("REPORT day %.2f machines drove %.0f m, jumps %d, open sites %d, workdays left %.0f, sent on %d, waited %d, kept %d", clock_ / 60, sum, jumps, open, work, crews.sentOn, crews.waited, crews.kept); }
+    else if (IS("ends") && sscanf(c.c_str(), "%*s %f %f %f", &a, &b, &d) == 3) { Vec &f = at<Vec>(at<P>(game, 0xf840), 0x2b0); for (int i = 0; i < f.size(); i++) if (!at<char>(f[i], 0x129)) for (int o = 0x20; o <= 0x28; o += 8) { P h = at<P>(f[i], o); if (at<Vec>(h, 0x28).size() == 1 && !at<Vec>(h, 0x70).size() && flat(hubPos(h), {a, 0, b}) < d) { V3 q = hubPos(h), r = hubPos(at<P>(f[i], 0x48 - o)); say("END %.1f %.1f height %.1f road %d/%d built %d, from %.1f %.1f", q.x, q.z, q.y, at<int>(f[i], 0x120), at<int>(f[i], 0x124), !at<P>(f[i], 0x138), r.x, r.z); } } }
+    else if (IS("say")) {} else if (IS("mod")) { sscanf(c.c_str(), "%*s %d", &id); crews.enabled = id & 1; crews.wait = id & 2; } else if (IS("verify")) labVerify = true; else if (IS("noauto")) { Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (kindOf(v[i]) == CONSTRUCTION_OFFICE) for (int o = 0x11bc; o <= 0x11c4; o++) at<char>(v[i], o) = 1; }
+    else if (IS("assign") && sscanf(c.c_str(), "%*s %f %f %f %f %f", &a, &b, &d, &e, &r) == 5) { P o = officeAt(d, e); Vec v = buildings(); int n = 0; for (int i = 0; i < v.size(); i++) if (at<P>(v[i], bld::line) && at<float>(v[i], bld::progress) < 1 && flat(placeOf(v[i]), {a, 0, b}) < r) { assignSite(game, o, v[i], 1, 0, 1); n++; } say("%d sites for %s, now %d", n, sname(o), at<Vec>(o, bld::sites).size()); }
+    else if (IS("drop") && sscanf(c.c_str(), "%*s %f %f", &a, &b) == 2) { P o = officeAt(a, b); while (at<Vec>(o, bld::sites).size()) ((void (*)(P, P, P))0x14017acb0_g)(game, o, at<Vec>(o, bld::sites)[0]); }
+    else if (IS("goods") && sscanf(c.c_str(), "%*s %f %f %f", &a, &b, &d) == 3) { Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (at<float>(v[i], bld::progress) < 1 && flat(placeOf(v[i]), {a, 0, b}) < d) for (P h = at<P>(v[i], bld::phases); h < at<P>(v[i], bld::phases + 8); h += 0x21b8) for (P q = at<P>(h, 8); q < at<P>(h, 16); q += 16) if (at<int>(at<P>(q, 0), 0x44) != -1) { say("phase %d: %s %.1f of %.1f", at<int>(h, 4), (char *)at<P>(q, 0), at<float>(q, 8), at<float>(q, 12)); at<float>(q, 8) = at<float>(q, 12); } }
+    else if (IS("phases") && sscanf(c.c_str(), "%*s %f %f %f", &a, &b, &d) == 3) { Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (at<float>(v[i], bld::progress) < 1 && flat(placeOf(v[i]), {a, 0, b}) < d) { say("%s progress %.3f work %d", sname(v[i]), at<float>(v[i], bld::progress), at<int>(v[i], 0x628)); for (P h = at<P>(v[i], bld::phases); h < at<P>(v[i], bld::phases + 8); h += 0x21b8) say("   from %.3f type %x places %d", at<float>(h, 0), at<int>(h, 4), at<int>(h, 0x20b0)); } }
+    else if (IS("auto") && sscanf(c.c_str(), "%*s %f %f", &a, &b) == 2) { P o = officeAt(a, b); for (int q = 0x11bc; q <= 0x11c4; q++) at<char>(o, q) = 0; }
+    else if (IS("manual") && sscanf(c.c_str(), "%*s %f %f", &a, &b) == 2) at<int>(officeAt(a, b), 0xfc8) = 0;
+    else if (IS("only") && sscanf(c.c_str(), "%*s %f %f %f %f %f", &a, &b, &d, &e, &r) == 5) { P o = officeAt(d, e); Vec v = buildings(); for (int i = 0; i < v.size(); i++) if (at<P>(v[i], bld::line) && at<float>(v[i], bld::progress) < 1 && flat(placeOf(v[i]), {a, 0, b}) > r) at<char>(v[i], bld::active) = 0; (void)o; }
+    else if (IS("nets")) { for (int o = 0xf800; o < 0xfd00; o += 8) { P n = at<P>(game, o); if ((uintptr_t)n > 0x10000 && (uintptr_t)n < 0x7fffffffffff && !IsBadReadPtr(n, 0x300)) say("net %x type %d pieces %d", o, at<int>(n, 600), at<Vec>(n, 0x2b0).size()); } }
+    else if (IS("free") && sscanf(c.c_str(), "%*s %x %f %f %f", &id, &a, &b, &d) == 4) { Vec &f = at<Vec>(at<P>(game, id), 0x2b0); for (int i = 0; i < f.size(); i++) for (int o = 0x20; o <= 0x28; o += 8) { P h = at<P>(f[i], o), h2 = at<P>(f[i], 0x48 - o); if (!h || !h2 || at<Vec>(h, 0x28).size() != 1 || at<Vec>(h, 0x70).size()) continue; V3 p = at<V3>(h, 4), q = at<V3>(h2, 4); if (flat(p, {a, 0, b}) < d) say("free end %.1f %.1f away from %.1f %.1f kind %d/%d site %p len %.0f", p.x, p.z, q.x, q.z, at<int>(f[i], 0x120), at<int>(f[i], 0x124), at<P>(f[i], 0x138), at<float>(f[i], 0x11c)); } }
+    else if (IS("release") && sscanf(c.c_str(), "%*s %f %f %f", &a, &b, &d) == 3) { Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (at<float>(v[i], bld::progress) < 1 && flat(placeOf(v[i]), {a, 0, b}) < d) at<char>(v[i], bld::active) = 1, at<char>(v[i], bld::paidRub) = 0, at<char>(v[i], bld::paidUsd) = 0; }
+    else if (IS("suspend") && sscanf(c.c_str(), "%*s %f %f %f %d", &a, &b, &d, &k) == 4) { Vec &v = buildings(); for (int i = 0; i < v.size(); i++) if (at<P>(v[i], bld::line) && at<float>(v[i], bld::progress) < 1 && flat(placeOf(v[i]), {a, 0, b}) < d) at<char>(v[i], bld::active) = (char)k; }
+    else if (IS("save")) at<float>(game, 0) = 2e7f; // the game's own autosave
+    else if (IS("held")) { say("held %d", (int)crews.held.size()); for (auto &h : crews.held) say("  %s waits at %s since %.0f", vname(h.first), sname(h.second.site), crews.now - h.second.since); }
+    else if (IS("focus") && sscanf(c.c_str(), "%*s %f %f", &a, &b) == 2) { static char buf[64]; *(V3 *)(buf + 4) = {a, 0, b}; ((void (*)(P, P, int))0x1403f67a0_g)(game, (P)buf, 3); }
+    else if (IS("wait")) sscanf(c.c_str(), "%*s %d", &hold);
+    else if (IS("testtraffic")) testRoadworks();
+    else if (IS("settings")) say("realistic %d energy %d wear %d waste %d speed %d switchB %d", at<char>(game, 0x1450a), at<int>(game, 0x5d8), at<int>(game, 0x5e4), at<int>(game, 0x5e0), at<int>(game, 0x5cc), at<char>(game, 0x1450d));
+    say("done: %s", c.c_str());
+}

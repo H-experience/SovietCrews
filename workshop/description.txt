@@ -1,0 +1,87 @@
+WHY I MADE THIS
+
+This always annoyed me. Draw a long road in one go, and one bulldozer builds the whole thing. Click the same road together from short pieces, and the bulldozer drives back to the construction office after every single one.
+
+I wanted crews that behave like a real crew: finish one piece, go on to the next, go home when the work is done. Looking into how the game does it, it turned out to be even worse: some pieces are forgotten completely. So I made this mod.
+
+The clip shows it in my own game: a roller finishes a small piece and goes on to the next one, without going back to the office.
+
+DLL MOD · 0.1.3 · Use one install method below.
+
+WHAT GOES WRONG WITHOUT THE MOD
+
+If you assign the pieces of a road to an office yourself, the office also tries the pieces it cannot reach yet, because the road to them is not finished. It fails and strikes them off its list without telling you. The machine drives home and nobody ever builds the rest, until you notice and assign them again.
+
+WHAT THE MOD DOES
+
+- Nothing gets lost. Pieces that cannot be reached yet stay on the list and are built when it is their turn.
+- Straight on. A machine that has finished takes the next site of its office where it is needed. High priority first, then the nearest.
+- Waiting instead of commuting. If a paver or roller is needed again soon on the same road, it waits there. If nothing moves for 5 days, it drives home.
+
+MEASURED
+
+Same save, same machines, all goods on site, pieces assigned by hand:
+
+- Gravel road in 5 pieces: finished after 17 days. Without the mod only the first piece was ever built.
+- Asphalt road in 3 pieces: finished after 33 days. Without the mod, again only the first piece.
+- Offices that search for sites by themselves already handle gravel roads well. There the mod gains nothing on gravel, and a little on asphalt.
+
+NOT A CHEAT
+
+- Machines drive every metre themselves, at their own speed and with their own fuel. Nothing jumps.
+- Goods, free places for machines, phases, priority and your assignments count as before.
+- Machines low on fuel or worn out go home as before.
+- Leave 'Deliver mechanisms only with trucks' unchecked so machines with a top speed below 40 km/h can drive directly between sites.
+
+COMPATIBILITY
+
+- Steam build 26953348
+- TesmioLoader and Soviet Mod Loader
+- All my other mods
+- Move Node 0.5.0
+- Traversable Construction Zones 0.2.3
+- Roadworks Traffic 0.3.1
+
+Use only one of the two Roadworks Traffic versions at a time.
+
+INSTALL
+
+In TesmioLauncher, look for SovietCrews.dll. In Soviet Mod Loader, look for SovietCrews.
+
+Using either launcher? Skip the loader folder, including xinput9_1_0.dll. If you installed this mod by hand before, remove the SovietCrews.dll line from mods.txt. Keep any loader needed by other mods. Move any old copy of this plugin out of the launcher’s local plugins folder.
+
+WITH SOVIET MOD LOADER
+Subscribe to this item. Open SovietModLoader.exe, enable SovietCrews under Plugins and launch the game. Nothing to copy.
+https://steamcommunity.com/sharedfiles/filedetails/?id=3839893111
+
+WITH TESMIOLOADER
+Subscribe to this item. Open tesmiolauncher.exe and check SovietCrews.dll under Plugins. Click Launch. Nothing to copy.
+If you do not have TesmioLoader yet: subscribe to it here: https://steamcommunity.com/sharedfiles/filedetails/?id=3773169177
+Then copy everything inside its tesmioloader folder into the game folder, so that tesmiolauncher.exe is next to SOVIET64.exe.
+
+MANUAL INSTALL WITHOUT EITHER LAUNCHER
+
+1. Close the game.
+2. Open the folder of this item: steamapps/workshop/content/784150/3865175891
+3. Open the game folder: in Steam right click the game, Manage, Browse local files.
+4. From the plugins folder of this item, copy SovietCrews.dll into the game folder.
+5. If the game folder already has a mods.txt (Undo and Redo, Path Signals, RepublicMP or Enhanced Maps): add a last line SovietCrews.dll to it.
+   If not: also copy both files from the folder loader.
+
+For manual installs, copy the updated plugin files again after each update. Keep your own settings and mods.txt.
+
+To remove a manual install, delete the line in mods.txt. The mod adds nothing to the save.
+
+GOOD TO KNOW
+
+- Trucks, buses, helicopters and construction trains work as before.
+- An office only works on its own list. The mod does not take sites from other offices.
+- Multiplayer with RepublicMP is not tested.
+
+If a machine does something stupid, please post what you did and the file SovietCrews.log from the game folder.
+
+LINUX AND STEAM DECK
+
+The install steps are the same, but you also need a launch option. You find it in my Linux guide: https://steamcommunity.com/sharedfiles/filedetails/?id=3865301722
+
+Not affiliated with 3Division or Hooded Horse.
