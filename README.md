@@ -79,9 +79,13 @@ Wait=1
 WaitDays=20
 ```
 
+## Is the Workshop file built from this source?
+
+You can check it. GitHub builds every [release](https://github.com/H-experience/SovietCrews/releases) from this source, and the release links to the build log, the checksums and a signed proof of origin. Compare the checksum of `SovietCrews.dll` from the `plugins` folder of the Workshop item with the one in the release of the same version. Or build it yourself: `./build.sh` with Zig 0.16.0 gives exactly the same file.
+
 ## Build and test
 
-`./build.sh` needs [Zig](https://ziglang.org). The tests in `tests/` run in the real game, invisibly and with a read-only copy of the game folder.
+`./build.sh` needs [Zig](https://ziglang.org) 0.16.0. The tests in `tests/` run in the real game, invisibly and with a read-only copy of the game folder.
 
 To test the unfinished approach, boot the planned lab save with `tools/boot.sh --tesmio SC_TESMIO=/path/to/tesmioloader --roadworks=/path/to/plugins`, then run `python3 tests/roadworks.py active`. Repeat from a fresh lab without the last boot argument and run `python3 tests/roadworks.py closed`.
 
